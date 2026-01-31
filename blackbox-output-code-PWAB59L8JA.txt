@@ -1,0 +1,135 @@
+const canvas = document.getElementById('game-canvas');
+const ctx = canvas.getContext('2d');
+const scoreElement = document.getElementById('score');
+const levelElement = document.getElementById('level');
+const storyElement = document.getElementById('story');
+const bgMusic = document.getElementById('bg-music');
+const restartButton = document.getElementById('restart');
+
+const gridSize = 5;
+const cellSize = 60;
+let grid = [];
+let score = 0;
+let level = 1;
+let selected = null;
+
+// Item petualangan (ganti permen jadi kristal, pedang, dll.)
+const items = ['🗡️', '💎', '🌿', '🔥', '💧']; // Pedang, Kristal, Daun, Api, Air
+
+// Inisialisasi grid
+function initGrid() {
+    grid = [];
+    for (let i = 0; i < gridSize; i++) {
+        grid[i] = [];
+        for (let j = 0; j < gridSize; j++) {
+            grid[i][j] = items[Math.floor(Math.random() * items.length)];
+        }
+    }
+}
+
+// Gambar grid
+function drawGrid() {
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    for (let i = 0; i < gridSize; i++) {
+        for (let j = 0; j < gridSize; j++) {
+            ctx.fillStyle = selected && selected.x === i && selected.y === j ? '#ffd700' : '#fff';
+            ctx.fillRect(i * cellSize, j * cellSize, cellSize, cellSize);
+            ctx.strokeRect(i * cellSize, j * cellSize, cellSize, cellSize);
+            ctx.font = '30px Arial';
+            ctx.fillStyle = '#000';
+            ctx.fillText(grid[i][j], i * cellSize + 15, j * cellSize + 40);
+        }
+    }
+}
+
+// Cek match 3+
+function checkMatches() {
+    let matches = [];
+    // Horizontal
+    for (let j = 0; j < gridSize; j++) {
+        for (let i = 0; i < gridSize - 2; i++) {
+            if (grid[i][j] === grid[i+1][j] && grid[i][j] === grid[i+2][j]) {
+                matches.push([i, j], [i+1, j], [i+2, j]);
+            }
+        }
+    }
+    // Vertical (sama logika)
+    // ... (untuk simpel, skip vertical dulu; tambah jika mau)
+    return matches;
+}
+
+// Hapus match dan drop
+function removeMatches(matches) {
+    matches.forEach(([x, y]) => {
+        grid[x][y] = '';
+        score += 10;
+    });
+    // Drop item (sederhana)
+    for (let i = 0; i < gridSize; i++) {
+        for (let j = gridSize - 1; j >= 0; j--) {
+            if (grid[i][j] === '') {
+                for (let k = j - 1; k >= 0; k--) {
+                    if (grid[i][k] !== '') {
+                        grid[i][j] = grid[i][k];
+                        grid[i][k] = '';
+                        break;
+                    }
+                }
+            }
+        }
+    }
+    updateUI();
+    if (score >= level * 100) levelUp();
+}
+
+// Level up
+function levelUp() {
+    level++;
+    storyElement.textContent = `Clarica: Level ${level}! Kumpul lebih banyak harta!`;
+    initGrid();
+}
+
+// Update UI
+function updateUI() {
+    scoreElement.textContent = score;
+    levelElement.textContent = level;
+}
+
+// Event klik
+canvas.addEventListener('click', (e) => {
+    const x = Math.floor(e.offsetX / cellSize);
+    const y = Math.floor(e.offsetY / cellSize);
+    if (!selected) {
+        selected = { x, y };
+    } else {
+        // Swap
+        [grid[selected.x][selected.y], grid[x][y]] = [grid[x][y], grid[selected.x][selected.y]];
+        const matches = checkMatches();
+        if (matches.length > 0) {
+            removeMatches(matches);
+        } else {
+            // Swap back jika tidak match
+            [grid[selected.x][selected.y], grid[x][y]] = [grid[x][y], grid[selected.x][selected.y]];
+        }
+        selected = null;
+    }
+    drawGrid();
+});
+
+// Restart
+restartButton.addEventListener('click', () => {
+    score = 0;
+    level = 1;
+    initGrid();
+    drawGrid();
+    updateUI();
+    storyElement.textContent = "Clarica: Selamat datang! Match item untuk kumpul harta karun!";
+});
+
+// Mulai
+window.onload = () => {
+    bgMusic.play();
+    initGrid();
+    drawGrid();
+    updateUI();
+};
